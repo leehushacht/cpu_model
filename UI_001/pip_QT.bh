@@ -1,0 +1,10 @@
+# 1. כלים בסיסיים וספריית מערכת ש-Qt צריכה
+sudo apt update
+sudo apt install python3-pip python3-venv libxcb-cursor0
+
+# 2. סביבה וירטואלית בתיקיית הפרויקט
+python3 -m venv .venv
+source .venv/bin/activate
+
+# 3. ההתקנה עצמה
+pip install PySide6

@@ -1,3 +1,9 @@
 *.o
 *.d
-emulator
+lex.yy.c
+Emulator_001/emulator
+Assembler_001/assembler
+*:Zone.Identifier
+.venv/
+__pycache__/
+*.pyc
