@@ -24,8 +24,8 @@ typedef enum {
 } OpType;
 
 
-typedef struct {
-    OpType  ops[2];
+typedef struct InstrForm{
+    OpType ops[2];
     uint8_t opcode;
     bool is_ModRM;
     int digit;       // fixed number for ModRM's reg field, -1 if none

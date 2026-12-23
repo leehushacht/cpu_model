@@ -10,6 +10,7 @@ int yylex_destroy(void);            // from flex: frees the lexer's own memory
 extern FILE *yyin;                  // from flex: the file the lexer reads
 
 static bool parse_operand(Operand *op);
+static void parser_close(void);
 
 static Token t_cur;                 // the token we are looking at
 static Line  l_cur;                 // the line being parsed
@@ -626,14 +627,14 @@ static bool parse_next_line(void)
 
 
 // ---------------------------------------------------------------------------
-void parser_open(FILE *f)
+static void parser_open(FILE *f)
 {
     yyin = f;
 }
 
 // The next line goes into *out, which then owns its memory (free it with line_free).
 // Returns false at the end of the file. out->failed says if the line had an error.
-bool parse_line(Line *out)
+static bool parse_line(Line *out)
 {
     if (!parse_next_line())
         return false;
@@ -641,12 +642,45 @@ bool parse_line(Line *out)
     return true;
 }
 
+Line* parse_lines(int *num_lines, FILE *f)
+{
+    parser_open(f);
+
+    // all the lines, for pass 1 and pass 2
+    Line *lines = NULL;                 
+    int n_lines = 0;
+    Line ln;
+
+    while (parse_line(&ln))
+    {
+        // keep failed lines too: pass 1 still needs their labels
+        bool empty = (ln.label == NULL && ln.head_type == T_EOF && !ln.failed);
+        if (empty)
+        {
+            line_free(&ln);
+            continue;
+        }
+
+        lines = xrealloc(lines, (n_lines + 1) * sizeof(Line));
+        lines[n_lines] = ln;            // the array owns the line's memory now
+        n_lines++;
+        if (ln.head_type == T_END)
+        {
+            // reach the last thing TASM support (END)
+            break;
+        }
+    }
+    *num_lines = n_lines;
+    parser_close();
+    return lines;
+}
+
 int parser_errors(void)
 {
     return n_errors;
 }
 
-void parser_close(void)
+static void parser_close(void)
 {
     free(t_cur.text);
     t_cur.text = NULL;

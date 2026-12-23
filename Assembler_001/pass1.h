@@ -8,5 +8,6 @@ bool pass1_lines(Line *lines, int n_lines);
 
 int pass1_errors(void);
 
+uint16_t displacement_size(const Operand *op);
 
 #endif

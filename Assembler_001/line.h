@@ -7,6 +7,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+struct InstrForm;  
 
 typedef enum {
     DIST_NONE,      // nothing written: pass 1 chooses
@@ -42,10 +43,10 @@ typedef struct {
 } FarAddr;
 
 typedef struct {
-    int   regs[2];
-    int   n_regs;
-    int   seg;          // es: override, or -1
-    long  disp;         // the number part:  +4
+    Register_16 regs[2];
+    int n_regs;
+    int seg;          // es: override, or -1
+    long disp;         // the number part:  +4
     char *disp_name;    // the name part:    [var]
 } Mem;
 
@@ -74,12 +75,14 @@ typedef struct {
     // filled by pass 1
     uint16_t address;
     uint16_t size;
+
+    const struct InstrForm *form;
 } Line;
 
 void operand_free(Operand *op);
 void line_free(Line *ln);
 void print_operand(const Operand *op);
 void print_line(const Line *ln);
-
-
+void print_lines(const Line *lines, int n_lines);
+void free_lines(Line *lines, int n_lines);
 #endif

@@ -1,0 +1,120 @@
+ASSEMBLER - ALL FUNCTIONS, ONE LINE EACH
+========================================
+Grouped by file, in the order they appear. (public) = declared in a .h, used by other files.
+pass2.c is described as it is now (write_instruction still in progress).
+
+
+asm.l  (lexer, flex)
+--------------------
+lex_next()                        Reads the next token from the source and returns it with its type, line, value and text.
+
+
+token.c
+-------
+token_name(t)                     (public) The printable name of a token type, e.g. T_COMMA -> "COMMA", or "???".
+
+
+util.c
+------
+xrealloc(p, size)                 (public) realloc that stops the program with "out of memory" if it fails.
+xmalloc(size)                     (public) malloc that stops the program with "out of memory" if it fails.
+
+
+base_parser.c  (text -> lines)
+------------------------------
+cur_desc()                        Describes the current token for error messages: "COMMA", or "bad token '12x'".
+error(fmt, ...)                   Prints a parser error with the line number, counts it, and marks the line as failed.
+get_token()                       Frees the current token's text if nobody took it, then reads the next token.
+at_end()                          Is the current token the end of the line or the end of the file?
+is_directive()                    Is the current token a directive (proc, endp, db, dw, dd, equ, end, model, ...)?
+parse_head()                      Reads the head of the line: an instruction name or a directive.
+parse_mem(op)                     Reads a memory operand [ ... ]: optional size, optional segment, then registers, numbers and a name.
+parse_dup(op)                     Reads the rest of a dup (the count is already read): checks db/dw/dd, then reads ( value ).
+parse_name_after(op, kw, ptr)     Reads the name after offset / short / near / far (with an optional ptr).
+parse_sized_mem(op, size, kw)     Reads byte / word / dword [ptr] [ ... ]: a memory operand with a written size.
+parse_operand(op)                 Reads one operand of any kind; its first token decides which kind.
+add_operand()                     Makes room for one more operand in the line and parses it there.
+parse_label()                     Decides if the first name is a label / variable / constant name, or the instruction itself.
+parse_operands()                  Reads the operands separated by commas, plus near / far after a proc name.
+check_line()                      Checks that need the whole line: db needs a value, equ needs a name and one value.
+parse_next_line()                 Parses one full line into l_cur. Returns false at the end of the file.
+parser_open(f)                    Tells flex which file to read.
+parse_line(out)                   Parses the next line and copies it into *out.
+parse_lines(num_lines, f)         (public) Parses the whole file into an array of lines; stops after END.
+parser_errors()                   (public) How many errors the parser found.
+parser_close()                    Frees the last token's text and the lexer's own memory.
+
+
+line.c  (lines and operands: free and print)
+--------------------------------------------
+size_name(s)                      "byte " / "word " / "dword " / "", for printing.
+distance_name(d)                  "short " / "near " / "far " / "", for printing.
+operand_free(op)                  (public) Frees what an operand owns, including a dup's inner value (recursive).
+line_free(ln)                     (public) Frees what a line owns: label, head, every operand, the operand array.
+print_operand(op)                 (public) Prints one operand in readable form, e.g. MEM word [es: bx+si+4].
+print_line(ln)                    (public) Prints a line: number, label, head, then each operand on its own row.
+print_row(ln)                     Prints one row of the table: address, size, line, label, head, operands.
+print_lines(lines, n)             (public) Prints the table header and one row per line.
+free_lines(lines, n)              (public) Frees every line and then the array.
+
+
+symbol_table.c  (names)
+-----------------------
+hash_name(name)                   Hash of a name, ignoring case -> the slot where the search starts.
+find_by_name(name)                (public) Looks a name up (ignoring case); returns its data, or NULL.
+free_symbol_table()               (public) Frees all names in the table.
+add_name(name, val, kind, line)   (public) Adds a new name; fails if the table is half full or the name already exists.
+add_to_table(entry, ...)          Finds a free slot from 'entry' onward and stores the name there; error if it already exists.
+
+
+instruction_table.c  (the forms)
+--------------------------------
+fill_instruction_table()          (public) Fills the table: 58 instructions, each with all its forms.
+get_instruction_data(name)        (public) Finds an instruction by name (ignoring case), or NULL.
+
+
+pass1.c  (addresses and sizes)
+------------------------------
+pass1_errors()                    (public) How many errors pass 1 found.
+constant_value(op, value)         The value of a number, a 1-2 character string, or a constant defined earlier; false if not known now.
+handle_symbols(ln, failed)        Adds the line's name to the symbol table (variable, constant, proc, label) and checks proc / endp pairs.
+is_register(op)                   Is the operand an 8-bit, 16-bit or segment register?
+register_size(ln)                 The size of the first register operand in the line, or none.
+memory_size(ln, op)               The size of a memory operand: the written size, else the variable's size, else the register's size.
+is_immediate(op)                  Can this operand be a value? (number, short string, @data, offset x, constant, name not defined yet)
+operand_fits(ln, op, type)        Does this operand fit this slot type of a form? (the bridge between OperandKind and OpType)
+find_form(inst, ln)               The first form of the instruction that the line's operands fit, or NULL.
+is_memory_slot(t)                 Can a slot of this type hold memory? (RM8, RM16, MEM32, MOFFS)
+find_memory_operand(form, ln)     The line's memory operand (in a slot that can hold memory), or NULL.
+displacement_size(op)             How many bytes the number part inside [ ] takes: 0, 1 or 2.
+calculate_form_size(form, ln)     Total bytes of an instruction: prefix + opcode + ModRM + displacement + immediate.
+get_dbwdline_size(ln)             Total units of a db / dw / dd line, or -1 if a value has an error.
+get_unit_op(op, head, line_no)    Units one data value takes (dup is recursive), or -1 after printing an error.
+handle_dbwd(ln)                   Bytes of a data line: its units x 1 (db), 2 (dw) or 4 (dd).
+handle_instruction(ln, failed)    Bytes a line takes: instruction -> finds and saves its form; data -> its size; anything else -> 0.
+handle_end(line)                  Checks the END line; adds 3 bytes for the entry jump if END has a valid label.
+check_end(line)                   After all lines: the name after END must exist and be a label or a proc.
+pass1_lines(lines, n)             (public) Runs pass 1: address and size for every line, fills the symbol table, final checks.
+
+
+pass2.c  (bytes)
+----------------
+write_data8(data)                 Writes one byte at the current address, then moves to the next address.
+write_data16(data)                Writes a word, low byte first (1234h -> 34 12).
+write_instruction(line)           (in progress) Writes an instruction's bytes from its form: opcode (+ register), then the immediate.
+get_operand_value(op, res, line)  The value of a number, string, name, ?, or @data; error if the name is not defined.
+write_unit(value, unit)           Writes a value in 1, 2 or 4 bytes, low byte first.
+fits_unit(value, unit)            Does the value fit in 1, 2 or 4 bytes? (signed or unsigned)
+write_unit_operand(op, unit, ln)  Writes one data value: a db string byte by byte, a dup (recursive), or one value.
+get_size_by_token(tt)             db / dw / dd -> 1 / 2 / 4 (SIZE_BYTE / SIZE_WORD / SIZE_DWORD).
+pass2_line(line)                  Writes one line's bytes (data or instruction), then checks the address matches pass 1.
+handle_end(line)                  Writes the entry jump at 100h: E9 + the distance to the END label.
+pass2_lines(lines, n)             (public) Runs pass 2: the entry jump, then every line.
+pass2_errors()                    (public) How many errors pass 2 found.
+
+
+main.c
+------
+open_file(arg)                    Opens the source file; prints an error and returns 2 if it can't.
+main(argc, argv)                  Parses the file, fills the instruction table, runs pass 1, prints the table and error counts, frees everything.
+                                  (pass 2 is not called from main yet)

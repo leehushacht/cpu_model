@@ -130,3 +130,39 @@ void print_line(const Line *ln)
         printf("\n");
     }
 }
+
+static void print_row(const Line *ln)
+{
+    const char *head = "";
+    if (ln->head_type == T_NAME)
+        head = ln->head;
+    else if (ln->head_type != T_EOF)
+        head = token_name(ln->head_type);
+
+    printf("%04X  %4d  %4d  %-10s %-8s", ln->address, ln->size, ln->line_no,
+           ln->label ? ln->label : "", head);
+
+    for (int i = 0; i < ln->n_ops; i++)
+    {
+        fputs(i == 0 ? " " : ", ", stdout);
+        print_operand(&ln->ops[i]);
+    }
+    if (ln->failed)
+        fputs("   <- FAILED", stdout);
+    printf("\n");
+}
+
+// The whole table: a header, then one row per line
+void print_lines(const Line *lines, int n_lines)
+{
+    printf("\nADDR  SIZE  LINE  LABEL      HEAD     OPERANDS\n");
+    for (int i = 0; i < n_lines; i++)
+        print_row(&lines[i]);
+}
+
+void free_lines(Line *lines, int n_lines)
+{
+    for (int i = 0; i < n_lines; i++)
+        line_free(&lines[i]);
+    free(lines);
+}

@@ -1,7 +1,7 @@
 CC      = cc
 CFLAGS  = -Wall -Wextra -g -std=gnu11 -MMD -MP
 SRCS    = main.c base_parser.c line.c token.c util.c lex.yy.c \
-          symbol_table.c instruction_table.c pass1.c
+          symbol_table.c instruction_table.c pass1.c pass2.c
 OBJS    = $(SRCS:.c=.o)
 DEPS    = $(OBJS:.o=.d)
 TARGET  = assembler
@@ -16,7 +16,7 @@ lex.yy.c: asm.l token.h
 	flex asm.l
 
 run: $(TARGET)
-	./$(TARGET) Test_input.asm
+	./$(TARGET) test_ok.asm
 
 clean:
 	rm -f $(OBJS) $(DEPS) $(TARGET) lex.yy.c

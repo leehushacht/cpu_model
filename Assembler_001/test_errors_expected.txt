@@ -1,0 +1,81 @@
+error: line 13: a constant needs exactly one value
+error: line 14: a constant needs a name:  NAME equ value
+error: line 15: a constant's value must be a number, a character or a name
+error: line 16: a constant needs exactly one value
+error: line 30: DB needs at least one value
+error: line 31: a negative number can't be a dup count or a far address segment
+error: line 32: unexpected STRING at the end of the line
+error: line 33: expected ')' after the dup value, got NEWLINE
+error: line 34: expected an operand, got NEWLINE
+error: line 60: expected a register, number or name inside [ ], got RBRACKET
+error: line 61: a register can't be subtracted
+error: line 62: only one name inside [ ]
+error: line 63: unexpected LBRACKET at the end of the line
+error: line 64: expected a register, number or name inside [ ], got WORD
+error: line 65: expected a register, number or name inside [ ], got SREG
+error: line 66: expected an operand, got NEWLINE
+error: line 67: unexpected REG16 at the end of the line
+error: line 68: expected an operand, got COMMA
+error: line 69: expected '[' after word, got NEWLINE
+error: line 70: expected a name after offset, got LBRACKET
+error: line 71: expected a number after ':' in a far address, got MINUS
+error: line 72: near/far at the end of a line is only allowed after a proc name
+error: line 73: expected an instruction or a directive, got COLON
+error: line 74: expected an instruction or a directive, got NUMBER
+error: line 75: expected a name after far, got NEWLINE
+error: line 76: unexpected FAR at the end of the line
+error: line 17: <symbol table: SCREEN_W already defined>
+error: line 18: the value of A1 is not known here
+error: line 20: the value of D1 is not known here
+error: line 29: the value of C1 is not known here
+error: line 35: <symbol table: msg already defined>
+error: line 36: string 'ABC' is too long for dw (at most 2 characters)
+error: line 37: string 'ABCDE' is too long for dd (at most 4 characters)
+error: line 38: a data value must be a number, a string, ?, a name or dup
+error: line 39: a data value must be a number, a string, ?, a name or dup
+error: line 40: a data value must be a number, a string, ?, a name or dup
+error: line 41: dup count 'cnt' is not a constant
+error: line 42: dup count 'LATER' is not defined (it must be a constant defined before this line)
+error: line 43: dup count 'ZERO' must be at least 1 (it is 0)
+error: line 44: dup count 'NEG4' must be at least 1 (it is -4)
+error: line 45: data too large (70000 bytes, at most 65535)
+error: line 46: data too large (80000 bytes, at most 65535)
+error: line 80: <symbol table: start already defined>
+error: line 81: unknown instruction 'movx'
+error: line 82: unknown instruction 'nop'
+error: line 83: unknown instruction 'neg'
+error: line 84: illegal operands for 'mov'
+error: line 85: illegal operands for 'inc'
+error: line 86: illegal operands for 'mov'
+error: line 87: illegal operands for 'mov'
+error: line 88: illegal operands for 'mov'
+error: line 89: illegal operands for 'inc'
+error: line 90: illegal operands for 'mov'
+error: line 91: illegal operands for 'mov'
+error: line 92: illegal operands for 'mov'
+error: line 93: illegal operands for 'push'
+error: line 94: illegal operands for 'push'
+error: line 95: illegal operands for 'add'
+error: line 96: illegal operands for 'mov'
+error: line 97: illegal operands for 'mov'
+error: line 98: illegal operands for 'ret'
+error: line 99: illegal operands for 'jmp'
+error: line 100: illegal operands for 'jmp'
+error: line 101: illegal operands for 'call'
+error: line 102: illegal operands for 'call'
+error: line 103: illegal operands for 'loop'
+error: line 104: illegal operands for 'je'
+error: line 105: illegal operands for 'mov'
+error: line 106: illegal operands for 'int'
+error: line 108: endp without proc
+error: line 111: endp p2 does not match proc p1 (line 109)
+error: line 113: proc inner starts inside proc outer (line 112), which has no endp
+error: line 118: endp must be followed by the proc name, or nothing
+error: line 119: proc needs a name
+error: line 120: <symbol table: back already defined>
+error: line 158: END label 'nowhere' is not defined
+error: proc unclosed (line 156) has no endp
+
+(the table is printed here)
+
+143 lines, 26 parser errors, 51 pass 1 errors

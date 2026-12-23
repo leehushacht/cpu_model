@@ -1,0 +1,236 @@
+cc -Wall -Wextra -g -std=gnu11 -MMD -MP   -c -o main.o main.c
+cc -Wall -Wextra -g -std=gnu11 -MMD -MP   -c -o base_parser.o base_parser.c
+cc -Wall -Wextra -g -std=gnu11 -MMD -MP   -c -o line.o line.c
+cc -Wall -Wextra -g -std=gnu11 -MMD -MP   -c -o token.o token.c
+cc -Wall -Wextra -g -std=gnu11 -MMD -MP   -c -o util.o util.c
+flex asm.l
+cc -Wall -Wextra -g -std=gnu11 -MMD -MP   -c -o lex.yy.o lex.yy.c
+cc -Wall -Wextra -g -std=gnu11 -MMD -MP   -c -o symbol_table.o symbol_table.c
+cc -Wall -Wextra -g -std=gnu11 -MMD -MP   -c -o instruction_table.o instruction_table.c
+cc -Wall -Wextra -g -std=gnu11 -MMD -MP   -c -o pass1.o pass1.c
+cc -Wall -Wextra -g -std=gnu11 -MMD -MP main.o base_parser.o line.o token.o util.o lex.yy.o symbol_table.o instruction_table.o pass1.o -o assembler
+./assembler test_errors.asm
+error: line 13: a constant needs exactly one value
+error: line 14: a constant needs a name:  NAME equ value
+error: line 15: a constant's value must be a number, a character or a name
+error: line 16: a constant needs exactly one value
+error: line 30: DB needs at least one value
+error: line 31: a negative number can't be a dup count or a far address segment
+error: line 32: unexpected STRING at the end of the line
+error: line 33: expected ')' after the dup value, got NEWLINE
+error: line 34: expected an operand, got NEWLINE
+error: line 60: expected a register, number or name inside [ ], got RBRACKET
+error: line 61: a register can't be subtracted
+error: line 62: only one name inside [ ]
+error: line 63: unexpected LBRACKET at the end of the line
+error: line 64: expected a register, number or name inside [ ], got WORD
+error: line 65: expected a register, number or name inside [ ], got SREG
+error: line 66: expected an operand, got NEWLINE
+error: line 67: unexpected REG16 at the end of the line
+error: line 68: expected an operand, got COMMA
+error: line 69: expected '[' after word, got NEWLINE
+error: line 70: expected a name after offset, got LBRACKET
+error: line 71: expected a number after ':' in a far address, got MINUS
+error: line 72: near/far at the end of a line is only allowed after a proc name
+error: line 73: expected an instruction or a directive, got COLON
+error: line 74: expected an instruction or a directive, got NUMBER
+error: line 75: expected a name after far, got NEWLINE
+error: line 76: unexpected FAR at the end of the line
+error: line 17: name already defined
+error: line 18: the value of A1 is not known here
+error: line 20: the value of D1 is not known here
+error: line 29: the value of C1 is not known here
+error: line 35: name already defined
+error: line 36: string 'ABC' is too long for dw (at most 2 characters)
+error: line 37: string 'ABCDE' is too long for dd (at most 4 characters)
+error: line 38: a data value must be a number, a string, ?, a name or dup
+error: line 39: a data value must be a number, a string, ?, a name or dup
+error: line 40: a data value must be a number, a string, ?, a name or dup
+error: line 41: dup count 'cnt' is not a constant
+error: line 42: dup count 'LATER' is not defined (it must be a constant defined before this line)
+error: line 43: dup count 'ZERO' must be at least 1 (it is 0)
+error: line 44: dup count 'NEG4' must be at least 1 (it is -4)
+error: line 45: data too large (70000 bytes, at most 65535)
+error: line 46: data too large (80000 bytes, at most 65535)
+error: line 80: name already defined
+error: line 81: unknown instruction 'movx'
+error: line 82: unknown instruction 'nop'
+error: line 83: unknown instruction 'neg'
+error: line 84: illegal operands for 'mov'
+error: line 85: illegal operands for 'inc'
+error: line 86: illegal operands for 'mov'
+error: line 87: illegal operands for 'mov'
+error: line 88: illegal operands for 'mov'
+error: line 89: illegal operands for 'inc'
+error: line 90: illegal operands for 'mov'
+error: line 91: illegal operands for 'mov'
+error: line 92: illegal operands for 'mov'
+error: line 93: illegal operands for 'push'
+error: line 94: illegal operands for 'push'
+error: line 95: illegal operands for 'add'
+error: line 96: illegal operands for 'mov'
+error: line 97: illegal operands for 'mov'
+error: line 98: illegal operands for 'ret'
+error: line 99: illegal operands for 'jmp'
+error: line 100: illegal operands for 'jmp'
+error: line 101: illegal operands for 'call'
+error: line 102: illegal operands for 'call'
+error: line 103: illegal operands for 'loop'
+error: line 104: illegal operands for 'je'
+error: line 105: illegal operands for 'mov'
+error: line 106: illegal operands for 'int'
+error: line 108: endp without proc
+error: line 111: endp p2 does not match proc p1 (line 109)
+error: line 113: proc inner starts inside proc outer (line 112), which has no endp
+error: line 118: endp must be followed by the proc name, or nothing
+error: line 119: proc needs a name
+error: line 120: name already defined
+error: line 158: END label 'nowhere' is not defined
+error: proc unclosed (line 156) has no endp
+
+ADDR  SIZE  LINE  LABEL      HEAD     OPERANDS
+0103     0     1             IDEAL   
+0103     0     2             MODEL    NAME small
+0103     0     3             STACK    NUM 256
+0103     0    10  SCREEN_W   EQUAL    NUM 80
+0103     0    11  ZERO       EQUAL    NUM 0
+0103     0    12  NEG4       EQUAL    NUM -4
+0103     0    13  LIMIT      EQUAL      <- FAILED
+0103     0    14             EQUAL    NUM 5   <- FAILED
+0103     0    15  LIMIT2     EQUAL    MEM [bx]   <- FAILED
+0103     0    16  LIMIT3     EQUAL    NUM 5, NUM 6   <- FAILED
+0103     0    17  SCREEN_W   EQUAL    NUM 90
+0103     0    18  A1         EQUAL    NAME B1
+0103     0    19  B1         EQUAL    NUM 5
+0103     0    20  D1         EQUAL    STR 'ABC'
+0103     0    23             DATASEG 
+0103     6    24  msg        DB       STR 'Hello$'
+0109     1    25  num_byte   DB       NUM 5
+010A     2    26  num_word   DW       NUM 7
+010C     4    27  far_ptr    DD       NUM 0
+0110     2    28  cnt        DW       NUM 5
+0112     0    29  C1         EQUAL    NAME msg
+0112     0    30  x1         DB         <- FAILED
+0112     0    31  x2         DB         <- FAILED
+0112     0    32  x3         DB       STR 'abc'   <- FAILED
+0112     0    33  x4         DB         <- FAILED
+0112     0    34  x5         DW       NUM 1, NUM 2   <- FAILED
+0112     1    35  msg        DB       NUM 1
+0113     0    36  s1         DW       STR 'ABC'
+0113     0    37  s2         DD       STR 'ABCDE'
+0113     0    38  v1         DB       MEM [bx]
+0113     0    39  v2         DW       REG16 ax
+0113     0    40  v3         DW       FAR_ADDR 1234:5678
+0113     0    41  d1         DB       DUP cnt x (NUM 0)
+0113     0    42  d2         DB       DUP LATER x (NUM 0)
+0113     0    43  d3         DB       DUP ZERO x (NUM 0)
+0113     0    44  d4         DB       DUP 2 x (DUP NEG4 x (NUM 0))
+0113     0    45  d5         DB       DUP 70000 x (?)
+0113     0    46  d6         DW       DUP 40000 x (?)
+0113     0    47  LATER      EQUAL    NUM 3
+0113     1    48  r1         DB       NUM 256
+0114     1    49  r2         DB       NUM -129
+0115     2    50  r3         DW       NUM 65536
+0117     1    51  r4         DB       NAME offset msg
+0118     2    52  r5         DW       NAME nowhere5
+011A     0    55             CODESEG 
+011A     0    56  start              
+011A     3    57             mov      REG16 ax, @DATA
+011D     2    58             mov      SREG ds, REG16 ax
+011F     0    59  back               
+011F     0    60             mov      REG16 ax   <- FAILED
+011F     0    61             mov      REG16 ax   <- FAILED
+011F     0    62             mov      REG16 ax   <- FAILED
+011F     0    63             mov      REG16 ax, MEM [bx]   <- FAILED
+011F     0    64             mov      REG16 ax   <- FAILED
+011F     0    65             mov        <- FAILED
+011F     0    66             mov      REG16 ax, REG16 bx   <- FAILED
+011F     0    67             mov      REG16 ax   <- FAILED
+011F     0    68             mov        <- FAILED
+011F     0    69             mov      REG16 ax   <- FAILED
+011F     0    70             mov      REG16 ax   <- FAILED
+011F     0    71             jmp        <- FAILED
+011F     0    72             call     NAME print   <- FAILED
+011F     0    73                        <- FAILED
+011F     0    74                        <- FAILED
+011F     0    75             PROC       <- FAILED
+011F     0    76             PROC     NAME near pp   <- FAILED
+011F     1    77             ret     
+0120     0    78             ENDP     NAME pp
+0120     0    80  start              
+0120     0    81             movx     REG16 ax, NUM 5
+0120     0    82             nop     
+0120     0    83             neg      REG16 ax
+0120     0    84             mov      MEM [bx], NUM 5
+0120     0    85             inc      MEM [bx]
+0120     0    86             mov      REG16 ax, REG8 bl
+0120     0    87             mov      REG8 al, MEM [num_word]
+0120     0    88             mov      MEM [num_byte], REG16 ax
+0120     0    89             inc      MEM [far_ptr]
+0120     0    90             mov      SREG ds, NUM 5
+0120     0    91             mov      SREG ds, @DATA
+0120     0    92             mov      SREG es, SREG ds
+0120     0    93             push     REG8 al
+0120     0    94             push     NUM 5
+0120     0    95             add      MEM [num_word], MEM [bx]
+0120     0    96             mov      REG16 ax, REG16 bx, REG16 cx
+0120     0    97             mov      REG16 ax
+0120     0    98             ret      REG16 ax
+0120     0    99             jmp      MEM [bx]
+0120     0   100             jmp      MEM [num_byte]
+0120     0   101             call     NUM 5
+0120     0   102             call     NAME short back
+0120     0   103             loop     NAME near back
+0120     0   104             je       NAME far back
+0120     0   105             mov      REG16 ax, NAME msg
+0120     0   106             int      REG16 ax
+0120     0   108             ENDP     NAME lonely
+0120     0   109             PROC     NAME p1
+0120     1   110             ret     
+0121     0   111             ENDP     NAME p2
+0121     0   112             PROC     NAME outer
+0121     0   113             PROC     NAME inner
+0121     1   114             ret     
+0122     0   115             ENDP     NAME inner
+0122     0   116             PROC     NAME p3
+0122     1   117             ret     
+0123     0   118             ENDP     NAME p3, NAME p1
+0123     0   119             PROC    
+0123     0   120             PROC     NAME back
+0123     1   121             ret     
+0124     0   122             ENDP     NAME back
+0124     2   124             mov      REG8 al, NUM 300
+0126     2   125             mov      REG8 al, STR 'AB'
+0128     2   126             mov      REG8 al, @DATA
+012A     3   127             add      REG8 bl, NUM -129
+012D     2   128             int      NUM 256
+012F     4   129             mov      REG16 ax, MEM [bx+70000]
+0133     3   130             ret      NUM 70000
+0136     3   131             jmp      NAME nowhere
+0139     3   132             call     NAME nowhere2
+013C     3   133             mov      REG16 ax, NAME offset nowhere3
+013F     4   134             mov      REG16 ax, MEM [bx+nowhere4]
+0143     2   135             je       NAME msg
+0145     2   136             jmp      NAME short num_byte
+0147     1   137             pop      SREG cs
+0148     2   138             mov      SREG cs, REG16 ax
+014A     3   139             mov      REG16 ax, NAME late_var
+014D     3   140             call     NAME far_later
+0150     2   141             je       NAME too_far
+0152     2   142             jmp      NAME short too_far
+0154   200   143  filler     DB       DUP 200 x (NUM 0)
+021C     0   144  too_far            
+021C     1   145             ret     
+021D     2   146  late_var   DW       NUM 0
+021F     0   147             PROC     NAME far far_later
+021F     1   148             retf    
+0220     0   149             ENDP     NAME far_later
+0220     3   151  mov        add      REG16 ax, NUM 1
+0223     0   152             PROC     NAME twonames, NAME extra
+0223     1   153             ret     
+0224     0   154             ENDP     NAME twonames
+0224     0   156             PROC     NAME unclosed
+0224     1   157             ret     
+0225     0   158             END      NAME nowhere
+
+143 lines, 26 parser errors, 51 pass 1 errors
