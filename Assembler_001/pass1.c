@@ -4,17 +4,12 @@
 #include <string.h>
 #include <strings.h>
 #include <stdio.h>
+#include "errors.h"
 
-static int  n_errors = 0; 
 static uint16_t address_offset = 0x100;
 static NameData *open_proc = NULL;
 
 static long get_unit_op(Operand *op, TokenType head, int line_no);
-
-int pass1_errors(void)
-{
-    return n_errors;
-}
 
 // The value of an equ:  a number (10),  a character ('A' = 65),  or another constant (MAX)
 // Returns false if it can't be known here.
@@ -66,8 +61,6 @@ void handle_symbols(Line *ln, bool failed)
                     d->uint_size = (ln->head_type == T_DB) ? SIZE_BYTE
                             : (ln->head_type == T_DW) ? SIZE_WORD : SIZE_DWORD;
                 }
-                else
-                    n_errors++;
             }
             break;
 
@@ -77,11 +70,12 @@ void handle_symbols(Line *ln, bool failed)
                 long value;
                 if (!constant_value(&ln->ops[0], &value))
                 {
-                    printf("error: line %d: the value of %s is not known here\n", ln->line_no, ln->label);
-                    n_errors++;
+                    add_error(ln->line_no, "the value of %s is not known here", ln->label);
                 }
-                else if (!add_name(ln->label, value, CONSTANT, ln->line_no))
-                    n_errors++;
+                 else
+                {
+                    add_name(ln->label, value, CONSTANT, ln->line_no);
+                }
             }
             break;
 
@@ -91,8 +85,7 @@ void handle_symbols(Line *ln, bool failed)
             {
                 if (!failed)                    // a failed line was already reported by the parser
                 {
-                    printf("error: line %d: proc needs a name\n", ln->line_no);
-                    n_errors++;
+                    add_error(ln->line_no, "proc needs a name");
                 }
                 break;
             }
@@ -100,15 +93,12 @@ void handle_symbols(Line *ln, bool failed)
 
             if (open_proc != NULL)              // a proc inside a proc
             {
-                printf("error: line %d: proc %s starts inside proc %s (line %d), which has no endp\n",
-                       ln->line_no, name, open_proc->name, open_proc->line_defined);
-                n_errors++;
+                add_error(ln->line_no, "proc %s starts inside proc %s (line %d), which has no endp",
+                    name, open_proc->name, open_proc->line_defined);
             }
 
             if (add_name(name, address_offset, PROC, ln->line_no))
                 find_by_name(name)->distance = ln->ops[0].distance;
-            else
-                n_errors++;                     // add_name already printed why
 
             open_proc = find_by_name(name);     // this proc is open now, even after an error,
             break;                              // so its endp won't report a second error
@@ -123,20 +113,17 @@ void handle_symbols(Line *ln, bool failed)
             }
             if (open_proc == NULL)
             {
-                printf("error: line %d: endp without proc\n", ln->line_no);
-                n_errors++;
+                add_error(ln->line_no, "endp without proc");
                 break;
             }
             if (ln->n_ops > 1 || (ln->n_ops == 1 && ln->ops[0].kind != OP_NAME))
             {
-                printf("error: line %d: endp must be followed by the proc name, or nothing\n", ln->line_no);
-                n_errors++;
+                add_error(ln->line_no, "endp must be followed by the proc name, or nothing");
             }
             else if (ln->n_ops == 1 && strcasecmp(ln->ops[0].text, open_proc->name) != 0)
             {
-                printf("error: line %d: endp %s does not match proc %s (line %d)\n",
-                       ln->line_no, ln->ops[0].text, open_proc->name, open_proc->line_defined);
-                n_errors++;
+                add_error(ln->line_no, "endp %s does not match proc %s (line %d)",
+                    ln->ops[0].text, open_proc->name, open_proc->line_defined);
             }
             open_proc = NULL;                   // closed, even after an error
             break;
@@ -145,8 +132,7 @@ void handle_symbols(Line *ln, bool failed)
         default:                                // start:  or  start: mov ax, 1  ->  label
             if (ln->label != NULL)
             {
-                if (!add_name(ln->label, address_offset, LABLE, ln->line_no))
-                    n_errors++;
+                add_name(ln->label, address_offset, LABLE, ln->line_no);
             }
             break;
         }
@@ -422,21 +408,18 @@ static long get_unit_op(Operand *op, TokenType head, int line_no)
             NameData *tmp = find_by_name(op->text);
             if (tmp == NULL) 
             {
-                printf("error: line %d: dup count '%s' is not defined (it must be a constant defined before this line)\n", line_no, op->text);
-                n_errors++;
+                add_error(line_no, "dup count '%s' is not defined (it must be a constant defined before this line)", op->text);
                 return -1;
             }
             if (tmp->kind != CONSTANT)
             {
-                printf("error: line %d: dup count '%s' is not a constant\n", line_no, op->text);
-                n_errors++;
+                add_error(line_no, "dup count '%s' is not a constant", op->text);
                 return -1;
             }
             long const_value = tmp->value;
             if (const_value < 1)
             {
-                printf("error: line %d: dup count '%s' must be at least 1 (it is %ld)\n", line_no, op->text, const_value);
-                n_errors++;
+                add_error(line_no, "dup count '%s' must be at least 1 (it is %ld)", op->text, const_value);
                 return -1;
             }
             return const_value * get_unit_op(op->inner, head, line_no);
@@ -445,8 +428,7 @@ static long get_unit_op(Operand *op, TokenType head, int line_no)
         {
             if (op->val < 1)
             {
-                printf("error: line %d: dup count must be at least 1 (it is %ld)\n", line_no, (long)op->val);
-                n_errors++;
+                add_error(line_no, "dup count must be at least 1 (it is %ld)", (long)op->val);
                 return -1;
             }
             return op->val * get_unit_op(op->inner, head, line_no);
@@ -460,16 +442,14 @@ static long get_unit_op(Operand *op, TokenType head, int line_no)
     {
         if (strlen(op->text) == 0) 
         {
-                printf("error: line %d: empty string\n", line_no);
-                n_errors++;
-                return -1;
+            add_error(line_no, "empty string");
+            return -1;
         } 
         if (head == T_DW) 
         {
             if (strlen(op->text) > 2)
             {
-                printf("error: line %d: string '%s' is too long for dw (at most 2 characters)\n", line_no, op->text);
-                n_errors++;
+                add_error(line_no, "string '%s' is too long for dw (at most 2 characters)", op->text);
                 return -1;
             } 
             return 1;
@@ -478,8 +458,7 @@ static long get_unit_op(Operand *op, TokenType head, int line_no)
         {
             if (strlen(op->text) > 4)
             {
-                printf("error: line %d: string '%s' is too long for dd (at most 4 characters)\n", line_no, op->text);
-                n_errors++;
+                add_error(line_no, "string '%s' is too long for dd (at most 4 characters)", op->text);
                 return -1;
             } 
             return 1;
@@ -496,8 +475,7 @@ static long get_unit_op(Operand *op, TokenType head, int line_no)
     }
     default:
     {
-        printf("error: line %d: a data value must be a number, a string, ?, a name or dup\n", line_no);
-        n_errors++;
+        add_error(line_no, "a data value must be a number, a string, ?, a name or dup");
         return -1;
     }
     }
@@ -529,15 +507,13 @@ static uint16_t handle_instruction(Line *ln, bool faild)
             const Instruction *inst_p = get_instruction_data(ln->head);
             if (inst_p == NULL)
             {
-                printf("error: line %d: unknown instruction '%s'\n", ln->line_no, ln->head);
-                n_errors++;
+                add_error(ln->line_no, "unknown instruction '%s'",  ln->head);
                 return 0;
             }
             const InstrForm *inst_f_p = find_form(inst_p, ln);
             if (inst_f_p == NULL)
             {
-                printf("error: line %d: illegal operands for '%s'\n", ln->line_no, ln->head);
-                n_errors++;
+                add_error(ln->line_no, "illegal operands for '%s'",  ln->head);
                 return 0;
             }
             ln->form = inst_f_p;
@@ -553,8 +529,7 @@ static uint16_t handle_instruction(Line *ln, bool faild)
             }
             if (line_size > 0xffff) 
             { 
-                printf("error: line %d: data too large (%ld bytes, at most 65535)\n", ln->line_no, line_size);
-                n_errors++; 
+                add_error(ln->line_no, "data too large (%ld bytes, at most 65535)", line_size);
                 return 0;
             }
             return line_size;
@@ -570,28 +545,24 @@ static void handle_end(Line *line)
 {
     if (line->head_type != T_END)
     {
-        printf("error: missing END at the end of the program\n");
-        n_errors++;
+        add_error(line->line_no, "missing END at the end of the program");
         return;
     }
     if (line->failed) return;
     if (line->n_ops == 0) return;
     if (line->n_ops > 1)
     {
-        printf("error: line %d: END must be followed by one label, or nothing\n", line->line_no);
-        n_errors++;
+        add_error(line->line_no, "END must be followed by one label, or nothing");
         return;
     }        
     if (line->ops[0].kind != OP_NAME)
     {
-        printf("error: line %d: END must be followed by a label, or nothing\n", line->line_no);
-        n_errors++;
+        add_error(line->line_no, "END must be followed by a label, or nothing");
         return;
     }
     if (line->ops[0].is_offset || line->ops[0].distance != DIST_NONE)
     {
-        printf("error: line %d: END must be followed by a plain label (no offset, short, near or far)\n", line->line_no);
-        n_errors++;
+        add_error(line->line_no, "END must be followed by a plain label (no offset, short, near or far)");
         return;
     }
     // the handle is in here - > update the offset
@@ -610,27 +581,24 @@ static void check_end(Line *line)
     NameData *d = find_by_name(line->ops[0].text);
     if (d == NULL)
     {
-        printf("error: line %d: END label '%s' is not defined\n", line->line_no, line->ops[0].text);
-        n_errors++;
+        add_error(line->line_no, "END label '%s' is not defined", line->ops[0].text);
         return;
     }
     if (d->kind != LABLE && d->kind != PROC)
     {
-        printf("error: line %d: END label '%s' must be a label or a proc\n", line->line_no, line->ops[0].text);
-        n_errors++;
+        add_error(line->line_no, "END label '%s' must be a label or a proc", line->ops[0].text);
     }
 }
 
-bool pass1_lines(Line *lines, int n_lines)
+void pass1_lines(Line *lines, int n_lines)
 {
     open_proc = NULL;
     address_offset = 0x100;
     // look for END first for the offset update. 100h -> 103h
     if (n_lines < 1)
     {
-        n_errors++;
-        printf("error: missing END at the end of the program\n");
-        return false;
+        add_error(n_lines, "missing END at the end of the program");
+        return;
     }
     handle_end(&lines[n_lines - 1]);
     for (int i = 0; i < n_lines; i++)
@@ -641,17 +609,14 @@ bool pass1_lines(Line *lines, int n_lines)
         ln->size = handle_instruction(ln, ln->failed);
         if ((long)address_offset + ln->size > 0xFF00)
         {
-            printf("error: line %d: program too large (it goes past FF00h)\n", ln->line_no);
-            n_errors++;
-            return false;
+            add_error(ln->line_no, "program too large (it goes past FF00h)");
+            return;
         }
         address_offset += ln->size;                 // the next line starts after this one
     }
     check_end(&lines[n_lines - 1]);
     if (open_proc != NULL)
     {
-        printf("error: proc %s (line %d) has no endp\n", open_proc->name, open_proc->line_defined);
-        n_errors++;
+        add_error(open_proc->line_defined, "proc %s has no endp", open_proc->name);
     }
-    return n_errors == 0;
 }

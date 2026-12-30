@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <ctype.h>
+#include "errors.h"
 
 static int n_names = 0; 
 static NameData *table[TABLE_SIZE];
@@ -61,7 +62,7 @@ bool add_name(const char *name, long val, Kind k, int line)
 {
     if (n_names >= TABLE_SIZE / 2)  // my decsion - for efficienty
     {
-        printf("error: line %d: too many names\n", line);
+        add_error(line, "too many names (can't add '%s')", name);
         return false;
     }
     unsigned entry = hash_name(name);
@@ -79,7 +80,7 @@ static bool add_to_table(unsigned entry, const char *name, long val, Kind k, int
             char *tmp_name = table[i]->name;
             if (strcasecmp(tmp_name, name) == 0)
             {
-                printf("error: line %d: name already defined\n", line);
+                add_error(line, "name '%s' is already defined (line %d)", name, table[i]->line_defined);
                 return false;
             }
         }
@@ -97,7 +98,7 @@ static bool add_to_table(unsigned entry, const char *name, long val, Kind k, int
         }
         counter++;
     }
-    printf("error: no place found\n");
+    // not possible
     return false;
 }
 

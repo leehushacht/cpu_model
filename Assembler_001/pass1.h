@@ -4,9 +4,7 @@
 
 
 
-bool pass1_lines(Line *lines, int n_lines);
-
-int pass1_errors(void);
+void pass1_lines(Line *lines, int n_lines);
 
 uint16_t displacement_size(const Operand *op);
 

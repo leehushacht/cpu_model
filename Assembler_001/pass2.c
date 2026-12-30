@@ -7,11 +7,11 @@
 #include <stdio.h>
 #include <string.h>
 #include "pass1.h"
+#include "errors.h"
 
 #define BYTE_ARRAY_SIZE 0xFE00 
 #define PROGRAM_START 0x100
 
-static int n_errors = 0;
 static uint8_t byte_array[BYTE_ARRAY_SIZE];
 static int cur_address_pos = 0;
 
@@ -132,9 +132,8 @@ static bool write_instruction(Line *line)
                 posr = find_op_type_position(inst_f->ops, SREG);
             
             if (posr == -1)                                       
-            {                                                                 
-                printf("error: line %d: bug: no register slot in this form\n", line->line_no);
-                n_errors++;                                               
+            {                                                                            
+                add_error(line->line_no, "bug: no register slot in this form");                                   
                 return false;                                    
             }                                               
 
@@ -151,8 +150,7 @@ static bool write_instruction(Line *line)
 
         if (pos == -1)                                                          
         {                                                                      
-            printf("error: line %d: bug: no RM8 / RM16 / MEM32 slot in this form\n", line->line_no);  
-            n_errors++;                                                     
+            add_error(line->line_no, "bug: no RM8 / RM16 / MEM32 slot in this form");                                                     
             return false;                                                    
         }
 
@@ -164,8 +162,7 @@ static bool write_instruction(Line *line)
                 int rm_value = get_rm_by_regs_in_mem(cur_rm->mem.regs, cur_rm->mem.n_regs); 
                 if (rm_value == -1)                                
                 {                                                            
-                    printf("error: line %d: bug: these registers can't be inside [ ]\n", line->line_no);
-                    n_errors++;                                             
+                    add_error(line->line_no, "bug: these registers can't be inside [ ]");                                             
                     return false;                                              
                 }                                                         
                 rm = rm_value;
@@ -188,8 +185,7 @@ static bool write_instruction(Line *line)
         
             default:
             {
-                printf("error: line %d: bug: the r/m operand is not a register or memory\n", line->line_no);
-                n_errors++;                                                         
+                add_error(line->line_no, "bug: the r/m operand is not a register or memory");                                                        
                 return false;     
             }                                                  
         }
@@ -206,8 +202,7 @@ static bool write_instruction(Line *line)
                 NameData *d = find_by_name(cur_rm->mem.disp_name);
                 if (d == NULL)
                 {
-                    printf("error: line %d: name '%s' is not defined\n", line->line_no, cur_rm->mem.disp_name);
-                    n_errors++;
+                    add_error(line->line_no, "name '%s' is not defined", cur_rm->mem.disp_name);
                     return false;
                 }
                 disp_value += d->value;                     // variable's address, or constant's value
@@ -226,16 +221,94 @@ static bool write_instruction(Line *line)
         if(!get_operand_value(&line->ops[imm_pos], &res, line->line_no)) return false;
         if (!fits_unit(res, inst_f->imm_size))
         {
-            printf("error: line %d: value %ld does not fit in %d byte(s)\n",
-                   line->line_no, res, inst_f->imm_size);
-            n_errors++;
+            add_error(line->line_no, "value %ld does not fit in %d byte(s)", res, inst_f->imm_size);
             return false;
         }
         write_unit(res, inst_f->imm_size);
     }
+
+    // moffs
+    int posm = find_op_type_position(inst_f->ops, MOFFS);
+    if (posm != -1)
+    {
+        Operand *moff_op = &line->ops[posm];
+        long cur_off = 0;
+        if (moff_op->mem.disp_name != NULL)
+        {
+            NameData *d = find_by_name(moff_op->mem.disp_name);
+            if (d == NULL)
+            {
+                add_error(line->line_no, "name '%s' is not defined", moff_op->mem.disp_name);
+                return false;
+            }
+            cur_off += d->value;
+        }
+        cur_off += moff_op->mem.disp;
+        write_unit(cur_off, inst_f->imm_size);
+
+    }
+    // jmps - relative, far
+    // Relative
+    int posj = -1;
+    posj = find_op_type_position(inst_f->ops, LBL_REL8);
+    if (posj == -1)
+        posj = find_op_type_position(inst_f->ops, LBL_SHORT);
+    if (posj == -1)
+        posj = find_op_type_position(inst_f->ops, LBL_NEAR);
+    if (posj != -1)
+    {
+        Operand *jmp_op = &line->ops[posj];
+        NameData *d = find_by_name(jmp_op->text);
+        if (d == NULL)
+        {
+            add_error(line->line_no, "name '%s' is not defined", jmp_op->text);
+            return false;
+        }
+        if (d->kind != PROC && d->kind != LABLE)
+        {
+            add_error(line->line_no, "jump target '%s' must be a label or a proc", jmp_op->text);
+            return false;
+        }
+        long distance = d->value - (line->address + line->size);
+        if (inst_f->imm_size == SIZE_BYTE && (distance > 127 || distance < -128))
+        {
+            add_error(line->line_no, "jump out of range");
+            return false;
+        }
+        write_unit(distance, inst_f->imm_size);
+    }
+
+    // far  
+    int posf = find_op_type_position(inst_f->ops, LBL_FAR);
+    if (posf != -1)
+    {
+        Operand *far_op = &line->ops[posf];
+        NameData *d = find_by_name(far_op->text);
+        if (d == NULL)
+        {
+            add_error(line->line_no, "name '%s' is not defined", far_op->text);
+            return false;
+        }
+        if (d->kind != PROC && d->kind != LABLE)
+        {
+            add_error(line->line_no, "jump target '%s' must be a label or a proc", far_op->text);
+            return false;
+        }
+        write_unit(d->value, SIZE_WORD);        // offset:  where in the segment
+        write_unit(0x0050, SIZE_WORD);          // segment: the program's segment (same as @data)
+    }
+
+    // Far address:  jmp 1234h:5678h  ->  offset first, then segment
+    int posa = find_op_type_position(inst_f->ops, FAR_ADDR);
+    if (posa != -1)
+    {
+        Operand *addr_op = &line->ops[posa];
+        write_unit(addr_op->far_addr.offset, SIZE_WORD);
+        write_unit(addr_op->far_addr.segment, SIZE_WORD);
+    }
+
     return true;
 
-    
 }
 
 static bool get_operand_value(const Operand *op, long *result, int line_no)
@@ -247,8 +320,7 @@ static bool get_operand_value(const Operand *op, long *result, int line_no)
         NameData *d = find_by_name(op->text);
         if (d == NULL)
         {
-            printf("error: line %d: name '%s' is not defined\n", line_no, op->text);
-            n_errors++;
+            add_error(line_no, "name '%s' is not defined", op->text);
             return false;
         }
         *result = d->value;
@@ -284,8 +356,7 @@ static bool get_operand_value(const Operand *op, long *result, int line_no)
     
     default:
     {
-        printf("error: line %d: this operand is not a value\n", line_no);  
-        n_errors++; 
+        add_error(line_no, "this operand is not a value"); 
         return false;
     }
     }
@@ -350,8 +421,7 @@ static bool write_unit_operand(const Operand *op, Size unit, int line_no)
         return false;
     if (!fits_unit(value, unit))
     {
-        printf("error: line %d: value %ld does not fit in %d byte(s)\n", line_no, value, (int)unit);
-        n_errors++;
+        add_error(line_no, "value %ld does not fit in %d byte(s)", value, (int)unit); 
         return false;
     }
     write_unit(value, unit);
@@ -399,8 +469,7 @@ static void pass2_line(Line *line)
     // check valid
     if (cur_address_pos != line->address + line->size)
     {
-        n_errors++; 
-        printf("--------------\nbug : pass1 differ from pass2 in calculating th address\n--------------\n");
+        add_error(line->line_no, "bug : pass1 differ from pass2 in calculating th address");
     }
 }
 
@@ -415,7 +484,7 @@ static void handle_end(Line *line)
     }
      
 }
-bool pass2_lines(Line *lines, int n_lines)
+void pass2_lines(Line *lines, int n_lines)
 {
     handle_end(&lines[n_lines - 1]);
     for(int i = 0; i < n_lines; i++)
@@ -423,14 +492,6 @@ bool pass2_lines(Line *lines, int n_lines)
         pass2_line(&lines[i]);
 
     }
-
-
-
-    return n_errors == 0;
-}
-int pass2_errors(void)
-{
-    return n_errors;
 }
 
 // Prints the bytes pass 2 wrote, one row per line that has bytes:

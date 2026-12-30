@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include "base_parser.h"
 #include "util.h"
+#include "errors.h"
 
 Token lex_next(void);               // from asm.l
 int yylex_destroy(void);            // from flex: frees the lexer's own memory
@@ -13,9 +14,7 @@ static bool parse_operand(Operand *op);
 static void parser_close(void);
 
 static Token t_cur;                 // the token we are looking at
-static Line  l_cur;                 // the line being parsed
-static int   n_errors = 0;          // errors in the whole file
-
+static Line l_cur;                 // the line being parsed
 
 // The current token, for error messages: "COMMA", or "bad token '12x'"
 static const char *cur_desc(void)
@@ -29,18 +28,16 @@ static const char *cur_desc(void)
     return token_name(t_cur.type);
 }
 
-// Every error goes through here: prints it with the line number,
-// counts it, and marks the line as failed.  Use it like printf.
 static void error(const char *fmt, ...)
 {
-    printf("error: line %d: ", l_cur.line_no);
+    // here from old code, so I sticked to it only here *
+    char text[256];
     va_list args;
     va_start(args, fmt);
-    vprintf(fmt, args);
+    vsnprintf(text, sizeof text, fmt, args);
     va_end(args);
-    printf("\n");
 
-    n_errors++;
+    add_error(l_cur.line_no, "%s", text);
     l_cur.failed = true;
 }
 
@@ -673,11 +670,6 @@ Line* parse_lines(int *num_lines, FILE *f)
     *num_lines = n_lines;
     parser_close();
     return lines;
-}
-
-int parser_errors(void)
-{
-    return n_errors;
 }
 
 static void parser_close(void)
